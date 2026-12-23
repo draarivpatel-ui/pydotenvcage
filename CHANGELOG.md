@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `\$` inside double quotes now decodes to `$` when no `{` follows, instead of keeping the backslash.
+- README describes how a leading `#` and single quotes really parse.
+
 ## 1.0.0
 
 Initial local release candidate.
