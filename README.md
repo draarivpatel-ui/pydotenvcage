@@ -102,7 +102,7 @@ HOST="localhost"
 export MODE=production
 ```
 
-Keys must match `[A-Za-z_][A-Za-z0-9_]*`. Unquoted values may contain spaces and use ` #` for an inline comment. Single quotes are literal. Double quotes support `\\`, `\"`, `\'`, `\$`, `\n`, `\r`, and `\t` escapes, but decoded control characters are rejected unless the relevant bounded multiline behavior is explicitly enabled.
+Keys must match `[A-Za-z_][A-Za-z0-9_]*`. Unquoted values may contain spaces and use ` #` for an inline comment; a `#` at the very start of an unquoted value also starts a comment, so quote values such as `"#ff0000"`. Single quotes do not process backslash escapes, but `${NAME}` expansion still applies inside them, so use `\${NAME}` there too for a literal reference. Double quotes support `\\`, `\"`, `\'`, `\$`, `\n`, `\r`, and `\t` escapes, but decoded control characters are rejected unless the relevant bounded multiline behavior is explicitly enabled.
 
 CRLF line endings are accepted as line endings. Bare carriage returns are rejected. Input is bounded to 64 KiB, 1024 lines, 256 assignments, 128-byte keys, and 8192-byte values by default. Limits can be tightened through the `limits` mapping; they cannot be disabled.
 
