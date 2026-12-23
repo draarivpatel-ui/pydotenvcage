@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `\$` inside double quotes now decodes to `$` when no `{` follows, instead of keeping the backslash.
+- `\$` inside double quotes now decodes to `$` when no `{` follows, instead of keeping the backslash. python-dotenv keeps it.
 - README describes how a leading `#` and single quotes really parse.
 
 ## 1.0.0
