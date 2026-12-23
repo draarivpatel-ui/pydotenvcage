@@ -132,6 +132,11 @@ class TestEscapedReferences(unittest.TestCase):
     def test_escaped_double_literal(self):
         self.assertEqual(parse_dotenv('A="\\${B}"\nB=value').values["A"], "${B}")
 
+    def test_escaped_double_dollar_without_reference(self):
+        self.assertEqual(parse_dotenv('A="\\$5"').values["A"], "$5")
+        self.assertEqual(parse_dotenv('A="cost \\$5 or \\${B}"\nB=value').values["A"], "cost $5 or ${B}")
+        self.assertEqual(parse_dotenv('A="\\$"').values["A"], "$")
+
     def test_escaped_single_literal(self):
         self.assertEqual(parse_dotenv("A='\\${B}'\nB=value").values["A"], "${B}")
 

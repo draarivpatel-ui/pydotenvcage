@@ -123,6 +123,8 @@ def _parse_quoted(lines: Sequence[str], start_index: int, start_column: int, quo
                     if not invalid_escape_reported:
                         _add(findings, make_finding(ERROR_CODES["INVALID_ESCAPE"], "error", "unsupported escape sequence in double-quoted value", line_index + 1), limits)
                         invalid_escape_reported = True
+                elif nxt == "$" and not line.startswith("{", column + 2):
+                    value += "$"
                 else:
                     value += escapes[nxt]
                 raw_value += ch + nxt
