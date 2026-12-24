@@ -1,7 +1,7 @@
 """Bounded defaults and hostile environment key tables."""
 from __future__ import annotations
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 
 DEFAULT_LIMITS = {
     "max_bytes": 65536,

@@ -6,13 +6,11 @@ pydotenvcage parses `.env` content as hostile input. It blocks shell command sub
 
 ## Install
 
-`pydotenvcage` is not on PyPI yet. Install it from GitHub:
-
-```sh
-python3 -m pip install git+https://github.com/draarivpatel-ui/pydotenvcage.git
+```bash
+python3 -m pip install pydotenvcage
 ```
 
-Python 3.9 or newer is required. Runtime code uses only the standard library.
+For a source checkout, use `python3 -m pip install .`.
 
 ## Quick start
 

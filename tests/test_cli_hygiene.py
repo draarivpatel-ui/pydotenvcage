@@ -16,7 +16,7 @@ class TestCli(unittest.TestCase):
     def test_version_exits_zero(self):
         result = run_cli(["--version"], cwd=ROOT)
         self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
-        self.assertIn(b"pydotenvcage 1.1.0", result.stdout)
+        self.assertIn(b"pydotenvcage 1.1.1", result.stdout)
 
     def test_usage_exits_two(self):
         result = run_cli([], cwd=ROOT)
@@ -165,10 +165,17 @@ class TestRepositoryHygiene(unittest.TestCase):
                 bad.append(relative)
         self.assertEqual(bad, [])
 
+    def test_package_exports_version(self):
+        import pydotenvcage
+
+        self.assertEqual(pydotenvcage.__version__, "1.1.1")
+        self.assertEqual(pydotenvcage.VERSION, pydotenvcage.__version__)
+        self.assertIn("__version__", pydotenvcage.__all__)
+
     def test_pyproject_has_zero_runtime_dependencies(self):
         text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         self.assertIn("dependencies = []", text)
-        self.assertIn('version = "1.1.0"', text)
+        self.assertIn('version = "1.1.1"', text)
         self.assertIn('requires-python = ">=3.9"', text)
         self.assertIn('pydotenvcage = "pydotenvcage.cli:main"', text)
 

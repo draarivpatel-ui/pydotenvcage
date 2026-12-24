@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1 - 2026-12-24
+
+- Corrected the README installation instructions for the published package.
+- Exported `__version__` from the package root.
+
 ## 1.1.0
 
 - `\$` inside double quotes now decodes to `$` when no `{` follows, instead of keeping the backslash. python-dotenv keeps it.

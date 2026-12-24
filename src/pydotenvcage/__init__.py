@@ -11,6 +11,8 @@ from .redact import redact_dotenv
 from .schema import validate_schema
 from .security import detect_secret_kinds, is_dangerous_runtime_key, is_prototype_key
 
+__version__ = VERSION
+
 __all__ = [
     "AuditReport",
     "DANGEROUS_RUNTIME_KEYS",
@@ -26,6 +28,7 @@ __all__ = [
     "SafeLoadResult",
     "ScanResult",
     "VERSION",
+    "__version__",
     "audit_dotenv",
     "detect_secret_kinds",
     "diff_dotenv",
