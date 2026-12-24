@@ -1,9 +1,17 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 - `\$` inside double quotes now decodes to `$` when no `{` follows, instead of keeping the backslash. python-dotenv keeps it.
 - README describes how a leading `#` and single quotes really parse.
+- More keys that load or run code are rejected, for example `NODE_PATH`, `JAVA_TOOL_OPTIONS`, `DOTNET_STARTUP_HOOKS` and `GIT_CONFIG_COUNT`. Allow the ones you need with `allow_runtime_keys`.
+- The secret audit covers comments, GitLab tokens, PGP private keys and more URL forms with a password, and takes linear time.
+- `audit_dotenv` refuses an unknown `context`.
+- `redact_dotenv` handles a byte order mark, multiline values in triple quotes or backticks, unquoted private keys, and lines that only other loaders read as assignments.
+- Schema checks refuse a trailing line break in `integer`, `number` and `url` values, `NaN` and `Infinity` in `json`, HTTP URLs with a space in the host, web addresses with an invalid port, and a `protocols` rule that is not a list.
+- More invisible characters are rejected.
+- Text with an unpaired surrogate is a finding instead of a raw `UnicodeEncodeError`.
+- One key given to `allow_runtime_keys` as a plain string allows exactly that key.
 
 ## 1.0.0
 

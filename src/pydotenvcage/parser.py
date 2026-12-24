@@ -31,6 +31,7 @@ class ScanResult:
     values: Dict[str, str]
     references: Dict[str, Tuple[str, ...]]
     findings: Tuple[Finding, ...]
+    comments: Tuple[Tuple[int, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -57,7 +58,11 @@ def _add(findings: List[Finding], finding: Finding, limits: Mapping[str, int]) -
 
 def _decode_input(input_data: Union[str, bytes, bytearray], limits: Mapping[str, int], findings: List[Finding]) -> Optional[str]:
     if isinstance(input_data, str):
-        size = len(input_data.encode("utf-8"))
+        try:
+            size = len(input_data.encode("utf-8"))
+        except UnicodeEncodeError:
+            _add(findings, make_finding(ERROR_CODES["INVALID_ENCODING"], "error", "input contains an unpaired surrogate"), limits)
+            return None
         text = input_data
     elif isinstance(input_data, (bytes, bytearray)):
         raw = bytes(input_data)
@@ -300,7 +305,15 @@ def _expansion_analysis(entries: Sequence[Entry], expand: bool, expansion_env: O
         def resolve(reference: str) -> str:
             if reference in raw_values:
                 return expand_key(reference, depth + 1)
-            return str(external[reference]) if reference in external else "${" + reference + "}"
+            if reference not in external:
+                return "${" + reference + "}"
+            value = str(external[reference])
+            try:
+                value.encode("utf-8")
+            except UnicodeEncodeError:
+                _add(findings, make_finding(ERROR_CODES["INVALID_ENCODING"], "error", "expansion value contains an unpaired surrogate: " + reference, lines.get(key), key), limits)
+                return ""
+            return value
 
         output, exceeded = _substitute_references(source, resolve, limits["max_expanded_length"])
         if (exceeded or len(output.encode("utf-8")) > limits["max_expanded_length"]) and key not in too_large:
@@ -348,11 +361,13 @@ def scan_dotenv(
     seen_keys = {}
     seen_key_fold = {}
     entry_count = 0
+    comments: List[Tuple[int, str]] = []
     line_index = 0
     while line_index < len(lines):
         line_number = line_index + 1
         line = lines[line_index]
         if re.match(r"^ *$", line) or re.match(r"^ *#", line):
+            comments.append((line_number, line))
             line_index += 1
             continue
         match = LINE_PATTERN.match(line)
@@ -394,10 +409,12 @@ def scan_dotenv(
                 _add(findings, make_finding(ERROR_CODES["QUOTE_SYNTAX"], "error", "quoted value is not closed", line_number, key), merged_limits)
             if end_index != line_index and not allow_multiline:
                 _add(findings, make_finding(ERROR_CODES["MULTILINE_VALUE"], "error", "multiline values are disabled by default", line_number, key), merged_limits)
+            comments.append((end_line, trailing))
             if not _trailing_is_clean(trailing):
                 _add(findings, make_finding(ERROR_CODES["QUOTE_SYNTAX"], "error", "unexpected content after a closed quoted value", line_number, key), merged_limits)
         else:
             value = _parse_unquoted(rest)
+            comments.append((line_number, rest[len(value):]))
             raw_value = value
         if len(value.encode("utf-8")) > merged_limits["max_value_length"]:
             _add(findings, make_finding(ERROR_CODES["INPUT_TOO_LARGE"], "error", "value exceeds the bounded length", line_number, key), merged_limits)
@@ -422,7 +439,7 @@ def scan_dotenv(
             if len(final_value.encode("utf-8")) > merged_limits["max_expanded_length"]:
                 _add(findings, make_finding(ERROR_CODES["EXPANSION_TOO_LARGE"], "error", "expanded value exceeds the bounded length", entry.line, key), merged_limits)
         values[key] = final_value
-    return ScanResult(tuple(entries), values, references, tuple(findings))
+    return ScanResult(tuple(entries), values, references, tuple(findings), tuple(comments))
 
 
 def parse_dotenv(input_data: Union[str, bytes, bytearray], **options) -> ParseResult:

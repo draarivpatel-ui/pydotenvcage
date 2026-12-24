@@ -22,6 +22,8 @@ def is_prototype_key(key: str) -> bool:
 
 def key_findings(key: str, line: int, allow_runtime_keys: Union[bool, Sequence[str]] = False) -> List[Finding]:
     findings = []
+    if isinstance(allow_runtime_keys, str):
+        allow_runtime_keys = (allow_runtime_keys,)
     allowed = allow_runtime_keys is True or (not isinstance(allow_runtime_keys, bool) and key in allow_runtime_keys)
     if is_prototype_key(key):
         findings.append(make_finding(ERROR_CODES["PROTOTYPE_KEY"], "error", "key can mutate object prototypes or runtime introspection surfaces", line, key))
@@ -76,11 +78,26 @@ _SK_B = _chars(0x72, 0x6B, 0x5F)
 _JWT_A = _chars(0x65, 0x79, 0x4A)
 
 _AWS_RE = re.compile(r"\b(?:" + re.escape(_AWS_A) + r"|" + re.escape(_AWS_B) + r")[0-9A-Z]{16}\b")
-_GITHUB_RE = re.compile(r"\b(?:" + re.escape(_GH_A) + r"[A-Za-z0-9]{30,}|" + re.escape(_GH_B) + r"[A-Za-z0-9_]{20,}|gh[ousr]_[A-Za-z0-9]{20,})\b")
+_GITHUB_RE = re.compile(r"\b(?:" + re.escape(_GH_A) + r"[A-Za-z0-9]{30,}|" + re.escape(_GH_B) + r"[A-Za-z0-9_]{20,}|gh[ousr]_[A-Za-z0-9]{20,})\b|\bglpat-[A-Za-z0-9_-]{20,}")
 _STRIPE_RE = re.compile(r"\b(?:" + re.escape(_SK_A) + r"|" + re.escape(_SK_B) + r")(?:live|test)_[A-Za-z0-9]{12,}\b")
 _JWT_RE = re.compile(r"\b" + re.escape(_JWT_A) + r"[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,}\b")
-_PRIVATE_KEY_RE = re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----")
-_CREDENTIAL_URL_RE = re.compile(r"(?:^|\s)[A-Za-z][A-Za-z0-9+.-]*://[^\s/?#]+:[^\s/?#@]+@")
+_PRIVATE_KEY_RE = re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----")
+# The user name may be empty (redis://:password@host). A JDBC prefix, a quote or
+# "dsn=" may come before the URL. A URL inside quotes ends at that quote, any other
+# URL may hold quotes in its password. The authority is matched once and then
+# split, so a long run of colons stays linear.
+_URL_SCHEME = r"[A-Za-z][A-Za-z0-9+.-]*://"
+_URL_AUTHORITY_RE = re.compile(
+    r"(?<=\")" + _URL_SCHEME + r"([^\s/?#\"]*)|(?<=')" + _URL_SCHEME + r"([^\s/?#']*)|(?<![A-Za-z0-9+.\"'-])" + _URL_SCHEME + r"([^\s/?#]*)"
+)
+
+
+def _has_url_password(text: str) -> bool:
+    for match in _URL_AUTHORITY_RE.finditer(text):
+        userinfo, at_sign, _host = match.group(match.lastindex).rpartition("@")
+        if at_sign and userinfo.partition(":")[2]:
+            return True
+    return False
 
 
 def detect_secret_kinds(value: str) -> Tuple[str, ...]:
@@ -96,6 +113,6 @@ def detect_secret_kinds(value: str) -> Tuple[str, ...]:
         kinds.append("private-key")
     if _JWT_RE.search(text):
         kinds.append("jwt")
-    if _CREDENTIAL_URL_RE.search(text):
+    if _has_url_password(text):
         kinds.append("database-url-with-password")
     return tuple(kinds)

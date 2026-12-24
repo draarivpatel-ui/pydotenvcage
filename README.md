@@ -49,7 +49,7 @@ It raises `DotenvCageError` on the first error and attaches the full `findings` 
 
 ### `audit_dotenv(input_data, context="runtime", **options)`
 
-Returns an `AuditReport` instead of raising. Contexts are `runtime`, `example`, and `committed`. Secret-shaped values are warnings in runtime context because real local secrets are expected there. They are errors in example and committed contexts.
+Returns an `AuditReport` instead of raising for bad input. Contexts are `runtime`, `example`, and `committed`; any other context raises `DotenvCageError`. Secret-shaped values are warnings in runtime context because real local secrets are expected there. They are errors in example and committed contexts.
 
 ### `safe_load(input_data=None, **options)`
 
@@ -67,7 +67,7 @@ safe_load(
 
 ### `redact_dotenv(input_data, placeholder="<redacted>")`
 
-Redacts assignment values while preserving comments and unassigned lines. String input returns a redacted string. A values mapping returns a redacted values mapping. Multiline quoted payloads are removed rather than partially leaked.
+Redacts assignment values while preserving comments and unassigned lines. Lines that only other loaders read as an assignment, such as `A.B=x` or `A: x`, are redacted as well. Comments are kept as they are, so check them before you share the output. String input returns a redacted string. A values mapping returns a redacted values mapping. Multiline quoted payloads and private key blocks are removed rather than partially leaked.
 
 ### `diff_dotenv(left, right, redact=True, **options)`
 
@@ -82,14 +82,14 @@ Strict typed validation for required and optional keys. Supported types are `str
 The strict parser rejects or reports:
 
 - `$(` and backtick shell substitution markers.
-- Loader, shell, and runtime control keys such as `PATH`, `LD_PRELOAD`, `DYLD_INSERT_LIBRARIES`, `NODE_OPTIONS`, `PYTHONPATH`, `BASH_ENV`, `PROMPT_COMMAND`, and `IFS`.
+- Loader, shell, and runtime control keys such as `PATH`, `LD_PRELOAD`, `DYLD_INSERT_LIBRARIES`, `NODE_OPTIONS`, `PYTHONPATH`, `BASH_ENV`, `PROMPT_COMMAND`, and `IFS`. The list also covers less known keys such as `NODE_PATH`, `JAVA_TOOL_OPTIONS`, and `GIT_CONFIG_COUNT`; it cannot name every such key.
 - Prototype and introspection keys such as `__proto__`, `constructor`, `prototype`, and dunder-form keys.
 - Duplicate keys, including case-only variants that shadow across platforms.
 - Raw control characters, NUL bytes, carriage-return smuggling, bidirectional controls, and zero-width formatting.
 - Unterminated quotes, unsupported escapes, trailing content after a quote, and multiline values unless `allow_multiline=True`.
 - Undefined, malformed, circular, too-deep, too-large, or too-frequent variable expansion.
 - Symlinked, non-regular, oversized, or concurrently swapped dotenv files when loading from a path.
-- Secret-shaped cloud keys, repository tokens, payment keys, private keys, JWTs, and database URLs with embedded passwords when auditing, including shadowed duplicate values.
+- Secret-shaped cloud keys, repository tokens, payment keys, private keys, JWTs, and database URLs with embedded passwords when auditing, including shadowed duplicate values. Comments are checked too, except for sample database URLs.
 
 Expansion is bounded and enabled by default. Only braced `${NAME}` references expand. Use `\${NAME}` for a literal reference. External expansion values are not read from the real process environment unless supplied through `expansion_env`.
 

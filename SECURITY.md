@@ -6,7 +6,7 @@ pydotenvcage is a security boundary for untrusted or semi-trusted dotenv files. 
 
 | Version | Supported |
 | --- | --- |
-| 1.0.x | yes |
+| 1.x | yes |
 
 ## Reporting
 

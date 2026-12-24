@@ -4,7 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, Tuple, Union
 
-from .errors import ERROR_CODES, Finding, first_error, make_finding
+from .constants import DEFAULT_LIMITS
+from .errors import ERROR_CODES, DotenvCageError, Finding, first_error, make_finding
 from .parser import scan_dotenv
 from .security import detect_secret_kinds
 
@@ -32,6 +33,8 @@ class AuditReport:
 
 
 def audit_dotenv(input_data: Union[str, bytes, bytearray], *, context: str = "runtime", detect_secrets: bool = True, **options) -> AuditReport:
+    if context not in ("runtime", "example", "committed"):
+        raise DotenvCageError(ERROR_CODES["INVALID_INPUT"], "context must be runtime, example, or committed")
     scanned = scan_dotenv(input_data, **options)
     findings = list(scanned.findings)
     severity = "error" if context in ("example", "committed") else "warning"
@@ -44,6 +47,16 @@ def audit_dotenv(input_data: Union[str, bytes, bytearray], *, context: str = "ru
             kinds = sorted(set(kind for candidate in candidates for kind in detect_secret_kinds(candidate)))
             if kinds:
                 findings.append(make_finding(ERROR_CODES["SECRET_LIKE_VALUE"], severity, "value resembles committed secret material: " + ", ".join(kinds), entry.line, entry.key))
+        comment_findings = 0
+        for line_number, comment in scanned.comments:
+            # Comment lines are not bounded by max_keys, so cap them here.
+            if comment_findings >= DEFAULT_LIMITS["max_findings"]:
+                break
+            # Sample database URLs are ordinary in comments, real tokens are not.
+            kinds = [kind for kind in detect_secret_kinds(comment) if kind != "database-url-with-password"]
+            if kinds:
+                comment_findings += 1
+                findings.append(make_finding(ERROR_CODES["SECRET_LIKE_VALUE"], severity, "comment resembles committed secret material: " + ", ".join(kinds), line_number))
     findings.sort(key=lambda item: (item.line or 0, item.code))
     error = first_error(tuple(findings))
     return AuditReport(

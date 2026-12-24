@@ -9,9 +9,9 @@ from urllib.parse import urlsplit
 
 from .errors import ERROR_CODES, DotenvCageError, Finding, make_finding
 
-KEY_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-INTEGER_PATTERN = re.compile(r"^-?(?:0|[1-9][0-9]*)$")
-NUMBER_PATTERN = re.compile(r"^-?(?:(?:0|[1-9][0-9]*)(?:\.[0-9]+)?)(?:[eE][+-]?[0-9]+)?$")
+KEY_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\Z")
+INTEGER_PATTERN = re.compile(r"^-?(?:0|[1-9][0-9]*)\Z")
+NUMBER_PATTERN = re.compile(r"^-?(?:(?:0|[1-9][0-9]*)(?:\.[0-9]+)?)(?:[eE][+-]?[0-9]+)?\Z")
 TYPES = frozenset(("string", "integer", "number", "boolean", "enum", "url", "json", "secret", "semver"))
 
 SEMVER_PATTERN = re.compile(
@@ -41,12 +41,16 @@ def _normalize_schema(schema: Mapping[str, object]):
         if not isinstance(rule, MappingABC):
             raise _schema_error("schema rule must be a mapping for " + name)
         copy = dict(rule)
-        if copy.get("type") not in TYPES:
+        if not isinstance(copy.get("type"), str) or copy["type"] not in TYPES:
             raise _schema_error("schema rule has an unknown type for " + name)
         if copy["type"] == "enum":
             values = copy.get("values")
             if not isinstance(values, (list, tuple)) or not values or len(values) > 256 or any(not isinstance(item, str) for item in values):
                 raise _schema_error("enum rule requires 1 to 256 string values for " + name)
+        if copy.get("protocols") is not None:
+            protocols = copy["protocols"]
+            if not isinstance(protocols, (list, tuple)) or any(not isinstance(item, str) for item in protocols):
+                raise _schema_error("protocols must be a list of strings for " + name)
         if "pattern" in copy:
             pattern = copy["pattern"]
             compiled = pattern if hasattr(pattern, "pattern") else None
@@ -79,6 +83,10 @@ def _normalize_schema(schema: Mapping[str, object]):
     return rules, required, schema.get("allowUnknown") is True
 
 
+def _reject_json_constant(name: str) -> None:
+    raise ValueError(name + " is not JSON")
+
+
 def _check_value(value: str, rule: Mapping[str, object]) -> Optional[str]:
     kind = rule.get("type")
     if kind == "string":
@@ -92,6 +100,8 @@ def _check_value(value: str, rule: Mapping[str, object]) -> Optional[str]:
     if kind == "integer":
         if not INTEGER_PATTERN.match(value):
             return "is not a strict integer"
+        if len(value) > 17:
+            return "is outside the safe integer range"
         number = int(value)
         if abs(number) > 9007199254740991:
             return "is outside the safe integer range"
@@ -128,11 +138,19 @@ def _check_value(value: str, rule: Mapping[str, object]) -> Optional[str]:
     if kind == "enum":
         return None if value in rule["values"] else "is not one of the allowed enum values"
     if kind == "url":
+        # Spaces inside a path are kept: sqlite and file URLs often have them.
+        if value != value.strip() or any(ord(ch) < 32 for ch in value):
+            return "is not an absolute URL"
         try:
             parsed = urlsplit(value)
+            has_host = bool(parsed.hostname) and not any(ch.isspace() for ch in parsed.netloc)
+            if parsed.scheme in ("http", "https", "ws", "wss"):
+                # Raises ValueError when the port is not 0 to 65535. Database URLs
+                # such as mongodb://a:27017,b:27017/ may name several hosts.
+                parsed.port
         except ValueError:
             return "is not an absolute URL"
-        if not parsed.scheme or (parsed.scheme in ("http", "https") and not parsed.netloc):
+        if not parsed.scheme or (parsed.scheme in ("http", "https") and not has_host):
             return "is not an absolute URL"
         protocols = rule.get("protocols")
         if isinstance(protocols, (list, tuple)) and parsed.scheme + ":" not in protocols:
@@ -142,8 +160,8 @@ def _check_value(value: str, rule: Mapping[str, object]) -> Optional[str]:
         if len(value) > 8192:
             return "JSON value is too large"
         try:
-            json.loads(value)
-        except ValueError:
+            json.loads(value, parse_constant=_reject_json_constant)
+        except (ValueError, RecursionError):
             return "is not valid JSON"
         return None
     if kind == "secret":
