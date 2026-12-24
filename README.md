@@ -106,6 +106,23 @@ Keys must match `[A-Za-z_][A-Za-z0-9_]*`. Unquoted values may contain spaces and
 
 CRLF line endings are accepted as line endings. Bare carriage returns are rejected. Input is bounded to 64 KiB, 1024 lines, 256 assignments, 128-byte keys, and 8192-byte values by default. Limits can be tightened through the `limits` mapping; they cannot be disabled.
 
+### Moving from different Python loaders
+
+For a file shared across applications, use one assignment per key, omit spaces around `=`, quote leading hashes, and put comments on their own lines. Even a line that parses everywhere can yield different values.
+
+These examples compare `parse_dotenv` with `python-dotenv` 1.2.4 (`dotenv_values`, interpolation off) and `django-environ` 0.14.0 (`Env.read_env`, overwrite on, default comment handling). Each example starts with `NAME` unset. The table describes parsing only, before application settings or type conversion.
+
+| Input | pydotenvcage | python-dotenv | django-environ |
+| --- | --- | --- | --- |
+| `export NAME=demo` | `demo` | `demo` | `demo` |
+| `NAME = demo` | `demo` | `demo` | Ignored |
+| `NAME=#fff` | Empty string | `#fff` | `#fff` |
+| `NAME=blue # note` | `blue` | `blue` | `blue # note` |
+| `NAME` | Rejected | `None` | Ignored |
+| `NAME=one` followed by `NAME=two` | Rejected | `two` | `two` |
+
+To keep the colour literal, write `NAME="#fff"`. For a bare key, remove the line to leave it unset or write `NAME=` for an explicit empty string. Resolve duplicate definitions before loading the file. Pick the intended value explicitly instead of depending on which assignment wins.
+
 ## CLI
 
 ```sh
