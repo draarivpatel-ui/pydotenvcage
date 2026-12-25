@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping as MappingABC
-from typing import Dict, Mapping, Union
+from typing import Dict, Mapping, Optional, Union
 
 from .errors import ERROR_CODES, DotenvCageError
 
@@ -22,20 +22,25 @@ def _split_unquoted_comment(rest: str):
     return rest, ""
 
 
-def _closes_on_line(text: str, quote: str, start_index: int = 1) -> bool:
+def _closing_comment(text: str, quote: str, start_index: int = 1) -> Optional[str]:
+    """Return None for an open quote, or the comment after a closed value."""
     for index in range(start_index, len(text)):
         if text[index] != quote:
             continue
-        if quote == "'":
-            return True
         slashes = 0
         cursor = index - 1
         while cursor >= 0 and text[cursor] == "\\":
             slashes += 1
             cursor -= 1
-        if slashes % 2 == 0:
-            return True
-    return False
+        if slashes % 2:
+            if quote == "'":
+                return ""
+            continue
+        trailing = text[index + 1:]
+        if quote != "`" and trailing.lstrip(" ").startswith("#"):
+            return trailing
+        return ""
+    return None
 
 
 def redact_dotenv(input_data: Union[str, bytes, bytearray, Mapping[str, str]], *, placeholder: str = DEFAULT_PLACEHOLDER):
@@ -58,7 +63,7 @@ def redact_dotenv(input_data: Union[str, bytes, bytearray, Mapping[str, str]], *
     else:
         output_prefix = ""
     skip_multiline = False
-    multiline_quote = None
+    multiline_quote = ""
     skip_until = ""
     last_key_end = max((index for index, line in enumerate(lines) if _PEM_END.search(line)), default=-1)
     for index, line in enumerate(lines):
@@ -67,7 +72,9 @@ def redact_dotenv(input_data: Union[str, bytes, bytearray, Mapping[str, str]], *
                 skip_until = ""
             continue
         if skip_multiline:
-            if multiline_quote and _closes_on_line(line, multiline_quote, 0):
+            comment = _closing_comment(line, multiline_quote, 0)
+            if comment is not None:
+                output[-1] += comment
                 skip_multiline = False
             continue
         if in_private_key:
@@ -94,9 +101,12 @@ def redact_dotenv(input_data: Union[str, bytes, bytearray, Mapping[str, str]], *
             continue
         if first in ("'", '"', "`"):
             output.append(prefix + first + placeholder + first)
-            if not _closes_on_line(rest, first):
+            comment = _closing_comment(rest, first)
+            if comment is None:
                 skip_multiline = True
                 multiline_quote = first
+            else:
+                output[-1] += comment
             continue
         value, comment = _split_unquoted_comment(rest)
         value = value.rstrip(" \t")
