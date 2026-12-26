@@ -37,7 +37,8 @@ def _closing_comment(text: str, quote: str, start_index: int = 1) -> Optional[st
                 return ""
             continue
         trailing = text[index + 1:]
-        if quote != "`" and trailing.lstrip(" ").startswith("#"):
+        # Like after a value without quotes, a comment needs a space or a tab before it.
+        if quote != "`" and trailing[:1] in (" ", "\t") and trailing.lstrip(" \t").startswith("#"):
             return trailing
         return ""
     return None
