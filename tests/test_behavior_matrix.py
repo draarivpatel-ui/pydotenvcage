@@ -247,6 +247,16 @@ for count in range(31):
 
 
 class TestRedact(unittest.TestCase):
+    def test_keeps_comments_after_quoted_values(self):
+        self.assertEqual(redact_dotenv('A="first\nsecond" # keep'), 'A="<redacted>" # keep')
+        self.assertEqual(redact_dotenv('A="first" extra # other'), 'A="<redacted>"')
+        self.assertEqual(redact_dotenv('A="first"\t# keep'), 'A="<redacted>"\t# keep')
+        # A shell reads these as one value, so the part after the quote is not a comment.
+        self.assertEqual(redact_dotenv('A="first"#second'), 'A="<redacted>"')
+        self.assertEqual(redact_dotenv('A="first\nsecond"#third'), 'A="<redacted>"')
+        source = 'A="a \\" # inside"  # outside\nB=\'blue\' # color\n'
+        self.assertEqual(redact_dotenv(source), 'A="<redacted>"  # outside\nB=\'<redacted>\' # color\n')
+
     def test_redacts_simple_assignments(self):
         output = redact_dotenv("A=secret\nB=two\n")
         self.assertNotIn("secret", output)
