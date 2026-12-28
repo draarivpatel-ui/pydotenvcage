@@ -62,7 +62,7 @@ class TestAdversarialRegressions(unittest.TestCase):
             parse_dotenv(text)
         self.assertEqual(raised.exception.code, "EXPANSION_TOO_LARGE")
 
-    def test_secure_file_read_rejects_symlink_and_fifo(self):
+    def test_secure_file_read_rejects_symlink(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             outside = root / "outside.env"
@@ -71,7 +71,11 @@ class TestAdversarialRegressions(unittest.TestCase):
             link.symlink_to(outside)
             with self.assertRaises(DotenvCageError):
                 read_dotenv_file_secure(link)
-            fifo = root / "input.fifo"
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "needs named pipes")
+    def test_secure_file_read_rejects_fifo(self):
+        with tempfile.TemporaryDirectory() as directory:
+            fifo = Path(directory) / "input.fifo"
             os.mkfifo(fifo)
             with self.assertRaises(DotenvCageError) as raised:
                 read_dotenv_file_secure(fifo)

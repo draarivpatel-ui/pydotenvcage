@@ -38,6 +38,14 @@ def read_dotenv_file_secure(path: Union[str, os.PathLike], max_bytes: int = DEFA
             raise _io_error("dotenv file metadata could not be read", path, exc)
         if not stat.S_ISREG(before.st_mode):
             raise _io_error("dotenv file must be a regular file", path)
+        if not hasattr(os, "O_NOFOLLOW"):
+            # Windows cannot refuse a symlink while opening, so compare the opened file with the name itself.
+            try:
+                named = os.lstat(path)
+            except OSError as exc:
+                raise _io_error("dotenv file metadata could not be read", path, exc)
+            if stat.S_ISLNK(named.st_mode) or (named.st_dev, named.st_ino) != (before.st_dev, before.st_ino):
+                raise _io_error("dotenv file must not be a symbolic link", path)
         if before.st_size > max_bytes:
             raise DotenvCageError(ERROR_CODES["INPUT_TOO_LARGE"], "dotenv file exceeds the bounded byte limit", path=str(path))
         chunks = []

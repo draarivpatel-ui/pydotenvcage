@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2 - 2026-12-28
+
+- On Windows, `read_dotenv_file_secure` and `safe_load` with a path refuse a dotenv file that is a symbolic link, as they already do on Linux and macOS. Windows has no `O_NOFOLLOW`, so the link was followed there.
+
 ## 1.2.1 - 2026-12-26
 
 - `redact_dotenv` keeps a comment after a quoted value when a space or tab comes before `#`, including after a multiline value. Text immediately after the closing quote is still removed with the value.
