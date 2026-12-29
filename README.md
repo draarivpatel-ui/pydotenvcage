@@ -89,7 +89,7 @@ The strict parser rejects or reports:
 - Symlinked, non-regular, oversized, or concurrently swapped dotenv files when loading from a path.
 - Secret-shaped cloud keys, repository tokens, payment keys, private keys, JWTs, and database URLs with embedded passwords when auditing, including shadowed duplicate values. Comments are checked too, except for sample database URLs.
 
-Expansion is bounded and enabled by default. Only braced `${NAME}` references expand. Use `\${NAME}` for a literal reference. External expansion values are not read from the real process environment unless supplied through `expansion_env`.
+Expansion is bounded and enabled by default. Only braced `${NAME}` references expand. Use `\${NAME}` for a literal reference. The backslash is only removed when `NAME` is a valid key, so `\${100}` and a pattern like `\${1,3}` keep it. External expansion values are not read from the real process environment unless supplied through `expansion_env`.
 
 ## Parser dialect
 
